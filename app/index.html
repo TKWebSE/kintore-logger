@@ -121,15 +121,16 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 
 <style>
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.row label{flex:1 1 200px;font-weight:700}
+.row input[type=number]{width:90px;flex:0 0 auto}.row .u{flex:0 0 auto;margin-left:-4px}
+.row label{flex:1 1 120px;font-weight:700}
 .row input[type=number]{width:110px;min-height:44px;font:inherit;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
 .row .btn{min-height:44px;padding:0 18px;border-radius:99px;background:var(--mint);color:var(--on);font-weight:800}
 .row input[type=checkbox]{width:28px;height:28px;accent-color:var(--mint)}
 </style>
 <section id="v-settings" class="view" aria-label="設定">
   <div class="panel">
-    <div class="row"><label for="stepSq">スクワット 1回のタップで</label><input id="stepSq" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
-    <div class="row"><label for="stepDb">ダンベル 1回のタップで</label><input id="stepDb" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
+    <div class="row"><label for="stepSq">スクワット 1回のタップで</label><input id="stepSq" type="number" min="1" max="500" inputmode="numeric"><span class="u">回</span></div>
+    <div class="row"><label for="stepDb">ダンベル 1回のタップで</label><input id="stepDb" type="number" min="1" max="500" inputmode="numeric"><span class="u">回</span></div>
     <div class="row"><label for="sound">タップしたときの音(ポン)</label><input id="sound" type="checkbox"></div>
     <div class="row"><label>記録をもう一度読み込む</label><button class="btn" id="reload">読み込む</button></div>
     <div class="row" id="installRow" hidden><label>パソコンのアプリとして入れる</label><button class="btn" id="install">アプリにする</button></div>
