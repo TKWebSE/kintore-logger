@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REPS</title>
+<meta name="claude:search" content="A personal activity log app with four big tap cards for squats, dumbbell lifts, walk time and sleep time, saved to a database as each tap happens with a soft pop sound. A history view shows week, month and year bars and a calendar of active days, and an analysis view plots walk time against sleep time with a correlation. Like a habit tracker or fitness log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0E3B43,#08252A);--card:light-dark(#145560,#0F3A42);--ink:#fff;--soft:light-dark(#CFE7EA,#C2D9DC);--line:light-dark(#2B6A73,#1E4D55);--mint:light-dark(#7CFFB2,#6CF2A2);--on:#0E3B43;--sun:#FFD23F;--warn:#FF9B8A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 96px}
+h1,h2,h3{margin:0;line-height:1.1}
+.muted{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0 16px}
+header h1{font-size:36px;font-weight:800;color:var(--mint)}
+#date{font-size:16px}
+#conn{margin-inline-start:auto;font-size:14px;padding:6px 12px;border-radius:99px;background:var(--card)}
+#conn.ok::before{content:"●";color:var(--mint);margin-inline-end:6px}
+#conn.bad::before{content:"●";color:var(--warn);margin-inline-end:6px}
+nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:16px}
+nav a{flex:none;min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:99px;color:var(--ink);text-decoration:none;font-weight:700;border:2px solid var(--line)}
+nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var(--mint)}
+#banner{display:none;background:var(--card);border-inline-start:6px solid var(--warn);padding:12px 16px;border-radius:12px;margin-bottom:16px}
+#banner.show{display:block}
+</style>
+<div class="wrap">
+<header>
+  <h1>REPS</h1>
+  <span id="date" class="muted"></span>
+  <span id="conn">つないでいます…</span>
+</header>
+<nav aria-label="画面">
+  <a href="#today">今日</a><a href="#history">振り返り</a><a href="#analysis">分析</a><a href="#settings">設定</a>
+</nav>
+<div id="banner" role="status"></div>
+
+<style>
+.view{display:none}.view.on{display:block;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:.3;transform:translateY(6px)}}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(min-width:860px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{background:var(--card);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:10px;min-height:250px;position:relative;overflow:hidden}
+.card.run{box-shadow:inset 0 0 0 3px var(--sun)}
+.card .nm{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.card .nm svg{width:26px;height:26px;stroke:var(--mint);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card .val{font-size:46px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:transform .18s}
+.card .val.pop{transform:scale(1.18);color:var(--mint)}
+.card .sub{font-size:14px;color:var(--soft);min-height:22px}
+.card .go{margin-top:auto;min-height:64px;border-radius:99px;background:var(--mint);color:var(--on);font-size:22px;font-weight:800;transition:transform .1s}
+.card .go:active{transform:scale(.96)}
+.card.run .go{background:var(--sun)}
+.card .go:disabled{opacity:.45;cursor:default}
+.ring{position:absolute;left:var(--x);top:var(--y);width:12px;height:12px;border-radius:50%;background:var(--mint);opacity:.5;transform:translate(-50%,-50%) scale(1);animation:ring .6s ease-out forwards;pointer-events:none}
+@keyframes ring{to{transform:translate(-50%,-50%) scale(30);opacity:0}}
+#feed{margin-top:22px}
+#feed h2{font-size:20px;margin-bottom:8px}
+#feed ol{list-style:none;margin:0;padding:0}
+#feed li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#feed li b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--on);border-radius:18px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px #0006;transition:transform .25s;max-width:calc(100% - 32px);z-index:9}
+#toast.show{transform:translate(-50%,0)}
+#toast button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--on);color:#fff;font-weight:700}
+</style>
+<section id="today" class="view" aria-label="今日">
+  <div class="cards" id="cards"></div>
+  <div id="feed"><h2>今日の記録</h2><ol id="feedList"></ol></div>
+</section>
+
+<style>
+.seg{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.seg button{min-height:44px;padding:0 18px;border-radius:99px;border:2px solid var(--line);font-weight:700}
+.seg button[aria-pressed=true]{background:var(--mint);color:var(--on);border-color:var(--mint)}
+.panel{background:var(--card);border-radius:24px;padding:18px;margin-bottom:14px}
+.panel h3{font-size:18px;display:flex;gap:8px;align-items:baseline;margin-bottom:12px}
+.panel h3 span{margin-inline-start:auto;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.bars i{display:block;background:var(--mint);border-radius:6px 6px 2px 2px;min-height:4px}
+.bars i.zero{background:var(--line)}
+.ticks{display:flex;gap:4px;font-size:12px;color:var(--soft);margin-top:6px}
+.ticks span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:860px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px}
+.cal span{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:13px;background:var(--line)}
+.cal span.on{background:var(--mint);color:var(--on);font-weight:800}
+.cal span.head{background:none;color:var(--soft);aspect-ratio:auto}
+.cal span.blank{background:none}
+.cal span.today{outline:3px solid var(--sun)}
+</style>
+<section id="history" class="view" aria-label="振り返り">
+  <div class="seg" id="range"></div>
+  <div class="hgrid" id="hist"></div>
+  <div class="panel"><h3 id="calTitle">今月の運動した日</h3><div class="cal" id="cal"></div></div>
+</section>
+
+<style>
+#scatter{width:100%;height:340px;display:block}
+.stat{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.stat div{background:var(--card);border-radius:20px;padding:14px 18px;flex:1 1 160px}
+.stat b{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#finding{font-size:24px;font-weight:800;line-height:1.3;margin-bottom:14px}
+</style>
+<section id="analysis" class="view" aria-label="分析">
+  <p id="finding">散歩と睡眠の関係</p>
+  <div class="seg" id="lag"></div>
+  <div class="stat" id="stats"></div>
+  <div class="panel"><h3>散歩した時間(横)と睡眠時間(縦)</h3><svg id="scatter" role="img" aria-label="散歩と睡眠の散布図"></svg><p class="muted" style="margin:8px 0 0;font-size:14px">1つの点が1日です。直近90日のうち、睡眠の記録がある日を表示します。</p></div>
+</section>
+
+<style>
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row label{flex:1 1 200px;font-weight:700}
+.row input[type=number]{width:110px;min-height:44px;font:inherit;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.row .btn{min-height:44px;padding:0 18px;border-radius:99px;background:var(--mint);color:var(--on);font-weight:800}
+.row input[type=checkbox]{width:28px;height:28px;accent-color:var(--mint)}
+</style>
+<section id="settings" class="view" aria-label="設定">
+  <div class="panel">
+    <div class="row"><label for="stepSq">スクワット 1回のタップで</label><input id="stepSq" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
+    <div class="row"><label for="stepDb">ダンベル 1回のタップで</label><input id="stepDb" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
+    <div class="row"><label for="sound">タップしたときの音(ポン)</label><input id="sound" type="checkbox"></div>
+    <div class="row"><label>記録をもう一度読み込む</label><button class="btn" id="reload">読み込む</button></div>
+    <div class="row" id="installRow" hidden><label>パソコンのアプリとして入れる</label><button class="btn" id="install">アプリにする</button></div>
+  </div>
+  <p class="muted" style="font-size:14px">記録はSupabaseのプロジェクト activity-log の表 events に保存されます。ウィジェットから送った記録も同じ表に入ります。散歩と睡眠のタイマーは、この端末のこのアプリだけで動きます。</p>
+</section>
+</div>
+<div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn">取り消す</button></div>
+
+<script>
+{
+const PROJECT = "ssfshwbaorixrazrpzkw";
+const KINDS = [
+  { k: "スクワット", unit: "回", icon: '<path d="M10.4 2.6C11 6 15.6 8 15.6 12.2C15.6 15.2 13.1 17.4 10 17.4C6.9 17.4 4.4 15.2 4.4 12.2C4.4 10.2 5.4 8.6 6.6 7.4C6.9 8.6 7.5 9.3 8.3 9.6C8.1 6.8 8.9 4.4 10.4 2.6Z"/>' },
+  { k: "ダンベル", unit: "回", icon: '<path d="M4.6 5.6L7 5.6L7 14.4L4.6 14.4ZM13 5.6L15.4 5.6L15.4 14.4L13 14.4ZM7 10L13 10M2.4 8L2.4 12M17.6 8L17.6 12"/>' },
+  { k: "散歩", unit: "分", timer: "walk", icon: '<path d="M12.4 3.6A1.2 1.2 0 1 1 10 3.6A1.2 1.2 0 1 1 12.4 3.6ZM5.6 10.4L7 7.6L10.2 6.8L12.2 9.6L14.6 10.4M10.2 6.8L9 11.4L11.8 13.6L12.4 17.4M9 11.4L8.2 14.4L6 17.2"/>' },
+  { k: "睡眠", unit: "分", timer: "sleep", icon: '<path d="M2.8 4.4L2.8 16M2.8 13.4L17.2 13.4M17.2 16L17.2 10C17.2 8.6 16.2 7.6 14.8 7.6L9.2 7.6L9.2 13.4M7.4 9.6A1.4 1.4 0 1 1 4.6 9.6A1.4 1.4 0 1 1 7.4 9.6Z"/>' }];
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const dk = d => { const x = new Date(d); return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtV = (unit, v) => unit === "回" ? Math.round(v).toLocaleString("ja-JP") + "回" : v < 60 ? Math.round(v) + "分" : Math.floor(v / 60) + "時間" + (Math.round(v % 60) ? Math.round(v % 60) + "分" : "");
+const store = { get(k, f) { try { const v = localStorage.getItem("actlog." + k); return v == null ? f : JSON.parse(v); } catch { return f; } }, set(k, v) { try { localStorage.setItem("actlog." + k, JSON.stringify(v)); } catch {} } };
+const q = t => "'" + String(t).replace(/'/g, "''") + "'";
+
+let rows = [], mcp = null, ready = false, timers = store.get("timers", {}), range = "week", lag = true, lastId = null, toastT = 0;
+const steps = () => [Math.max(1, +store.get("stepSq", 50) || 50), Math.max(1, +store.get("stepDb", 5) || 5)];
+
+// Connector: the viewer's Supabase, one SQL call at a time.
+async function sql(query) {
+  if (!mcp) throw new Error("not connected");
+  let p;
+  if (typeof mcp.server === "function") p = await (await mcp.server("Supabase")).execute_sql({ project_id: PROJECT, query });
+  else p = (await mcp.callTool("Supabase", "execute_sql", { project_id: PROJECT, query })).payload;
+  if (p && typeof p === "object" && "result" in p) p = p.result;
+  if (Array.isArray(p)) return p;
+  const m = String(p ?? "").match(/<untrusted-data-[^>]+>\s*([\s\S]*?)\s*<\/untrusted-data/);
+  return JSON.parse(m ? m[1] : String(p));
+}
+function banner(text) { const b = $("banner"); b.textContent = text || ""; b.classList.toggle("show", !!text); }
+function conn(ok, text) { const c = $("conn"); c.className = ok ? "ok" : "bad"; c.textContent = text; }
+
+async function load() {
+  try {
+    const r = await sql("select id, at, kind, value, unit, source, note from public.events where at > now() - interval '400 days' order by at;");
+    rows = r.map(x => ({ id: x.id, at: new Date(x.at), kind: x.kind, value: Number(x.value), note: x.note || "" }));
+    ready = true; conn(true, "Supabaseにつながっています"); banner("");
+  } catch (e) { conn(false, "つながっていません"); banner("記録を読み込めませんでした。ClaudeでSupabaseがつながっているか確かめて、設定の「読み込む」を押してください。"); }
+  renderAll();
+}
+
+// Sound: a soft "pon", made in the browser on each tap.
+let ac = null;
+function pon(hi) {
+  if (!store.get("sound", true)) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = "sine"; o.frequency.setValueAtTime(hi ? 880 : 620, t); o.frequency.exponentialRampToValueAtTime(hi ? 1320 : 930, t + 0.08);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.3);
+  } catch {}
+}
+
+const todayRows = () => { const k = dk(Date.now()); return rows.filter(r => dk(r.at) === k); };
+const total = (list, kind) => list.filter(r => r.kind === kind).reduce((a, r) => a + r.value, 0);
+
+function renderToday() {
+  const tr = todayRows(), st = steps();
+  $("cards").innerHTML = KINDS.map((K, i) => {
+    const run = K.timer && timers[K.timer];
+    const label = K.timer ? (run ? (K.timer === "walk" ? "終了" : "起きた") : (K.timer === "walk" ? "散歩を始める" : "寝る")) : "+" + st[i] + "回";
+    const sub = run ? (K.timer === "walk" ? "散歩中 " : "睡眠中 ") + '<span data-run="' + K.timer + '"></span>' : "";
+    return '<div class="card' + (run ? " run" : "") + '" id="c' + i + '"><div class="nm"><svg viewBox="0 0 20 20" aria-hidden="true">' + K.icon + '</svg>' + K.k + '</div>' +
+      '<div class="val" id="v' + i + '">' + fmtV(K.unit, total(tr, K.k)) + '</div><div class="sub">' + sub + '</div>' +
+      '<button class="go" data-i="' + i + '"' + (ready ? "" : " disabled") + '>' + label + '</button></div>';
+  }).join("");
+  const list = tr.slice().reverse();
+  $("feedList").innerHTML = list.length ? list.map(r => '<li><span>' + pad(r.at.getHours()) + ":" + pad(r.at.getMinutes()) + '</span><span>' + esc(r.kind) + (r.note === "取り消し" ? "(取り消し)" : "") + '</span><b>' + esc(fmtV((KINDS.find(K => K.k === r.kind) || { unit: "回" }).unit, r.value)) + '</b></li>').join("")
+    : '<li class="muted">まだ記録がありません。上のボタンを押すと、ここに並びます。</li>';
+  tick();
+}
+function tick() {
+  document.querySelectorAll("[data-run]").forEach(el => { const s = Math.max(0, Math.floor((Date.now() - timers[el.dataset.run]) / 1000)); el.textContent = Math.floor(s / 3600) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60); });
+}
+setInterval(tick, 1000);
+
+async function insert(kind, value, unit, note, at) {
+  const r = await sql("insert into public.events (at, kind, value, unit, source, note) values (" + [q(new Date(at).toISOString()), q(kind), Number(value), q(unit), q("アプリ"), q(note)].join(", ") + ") returning id;");
+  return r[0]?.id;
+}
+async function record(i, value, note, at, ev) {
+  const K = KINDS[i], temp = { id: "t" + Date.now(), at: new Date(at), kind: K.k, value, note };
+  rows.push(temp); pon(true); renderToday(); bump(i, ev);
+  try { temp.id = await insert(K.k, value, K.unit, note, at); showToast(K.k + " " + (value > 0 ? "+" : "") + fmtV(K.unit, value) + " を記録しました", temp.id); }
+  catch (e) { rows = rows.filter(r => r !== temp); renderToday(); showToast("記録できませんでした。もう一度押してください", null); }
+  renderHistory(); renderAnalysis();
+}
+function bump(i, ev) {
+  const v = $("v" + i); if (v) { v.classList.add("pop"); setTimeout(() => v.classList.remove("pop"), 220); }
+  const c = $("c" + i); if (c && ev) { const b = c.getBoundingClientRect(), s = document.createElement("span"); s.className = "ring"; s.style.setProperty("--x", (ev.clientX - b.left) + "px"); s.style.setProperty("--y", (ev.clientY - b.top) + "px"); c.appendChild(s); setTimeout(() => s.remove(), 650); }
+}
+function showToast(text, id) {
+  lastId = id; $("toastText").textContent = text; $("undoBtn").hidden = !id; $("toast").classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 6000);
+}
+$("undoBtn").addEventListener("click", async () => {
+  const id = lastId; if (!id) return; lastId = null; $("toast").classList.remove("show");
+  try { await sql("delete from public.events where id = " + Number(id) + ";"); rows = rows.filter(r => r.id !== id); pon(false); renderAll(); }
+  catch { showToast("取り消せませんでした", null); }
+});
+
+$("cards").addEventListener("click", ev => {
+  const b = ev.target.closest(".go"); if (!b || b.disabled) return;
+  const i = +b.dataset.i, K = KINDS[i];
+  if (!K.timer) return record(i, steps()[i], "", Date.now(), ev);
+  if (!timers[K.timer]) { timers[K.timer] = Date.now(); store.set("timers", timers); pon(false); renderToday(); return; }
+  const start = timers[K.timer], m = Math.min(K.timer === "walk" ? 300 : 960, Math.round((Date.now() - start) / 60000));
+  delete timers[K.timer]; store.set("timers", timers);
+  if (m < 1) { renderToday(); showToast("1分未満だったので記録しませんでした", null); return; }
+  const s = new Date(start);
+  record(i, m, "開始 " + dk(s) + " " + pad(s.getHours()) + ":" + pad(s.getMinutes()), Date.now(), ev);
+});
+
+// History: bars per kind for the week, month or year, and a calendar of this month.
+function renderHistory() {
+  const now = new Date(), RANGES = [["week", "週"], ["month", "月"], ["year", "年"]];
+  $("range").innerHTML = RANGES.map(([v, t]) => '<button data-r="' + v + '" aria-pressed="' + (range === v) + '">' + t + '</button>').join("");
+  let buckets;
+  if (range === "week") buckets = Array.from({ length: 7 }, (_, j) => { const d = addDays(now, j - 6); return { label: "日月火水木金土"[d.getDay()], test: r => dk(r.at) === dk(d) }; });
+  else if (range === "month") { const n = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(); buckets = Array.from({ length: n }, (_, j) => { const d = new Date(now.getFullYear(), now.getMonth(), j + 1); return { label: (j % 5 === 0 ? j + 1 : ""), test: r => dk(r.at) === dk(d) }; }); }
+  else buckets = Array.from({ length: 12 }, (_, j) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + j, 1); return { label: (d.getMonth() + 1) + "月", test: r => r.at.getFullYear() === d.getFullYear() && r.at.getMonth() === d.getMonth() }; });
+  $("hist").innerHTML = KINDS.map(K => {
+    const vals = buckets.map(b => rows.filter(r => r.kind === K.k && b.test(r)).reduce((a, r) => a + r.value, 0)), top = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
+    return '<div class="panel"><h3>' + K.k + '<span>' + fmtV(K.unit, sum) + '</span></h3><div class="bars" role="img" aria-label="' + K.k + ' ' + vals.map((v, j) => (buckets[j].label || j + 1) + ' ' + fmtV(K.unit, v)).join("、") + '">' +
+      vals.map(v => '<div><i class="' + (v > 0 ? "" : "zero") + '" style="height:' + (v > 0 ? Math.max(4, v / top * 100) : 3) + '%"></i></div>').join("") + '</div><div class="ticks">' + buckets.map(b => '<span>' + b.label + '</span>').join("") + '</div></div>';
+  }).join("");
+  const first = new Date(now.getFullYear(), now.getMonth(), 1), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), act = new Set(rows.filter(r => r.value > 0).map(r => dk(r.at)));
+  $("calTitle").textContent = (now.getMonth() + 1) + "月の運動した日 " + [...Array(days)].filter((_, j) => act.has(dk(new Date(now.getFullYear(), now.getMonth(), j + 1)))).length + "日";
+  $("cal").innerHTML = "日月火水木金土".split("").map(c => '<span class="head">' + c + '</span>').join("") + '<span class="blank"></span>'.repeat(first.getDay()) +
+    [...Array(days)].map((_, j) => { const d = new Date(now.getFullYear(), now.getMonth(), j + 1), k = dk(d); return '<span class="' + (act.has(k) ? "on" : "") + (k === dk(now) ? " today" : "") + '">' + (j + 1) + '</span>'; }).join("");
+}
+$("range").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { range = b.dataset.r; renderHistory(); } });
+
+// Analysis: walk minutes of a day against the sleep recorded the next morning (or the same day).
+function pairs() {
+  const out = [];
+  for (let j = 1; j <= 90; j++) {
+    const d = addDays(new Date(), -j), wake = lag ? addDays(d, 1) : d;
+    const sleep = rows.filter(r => r.kind === "睡眠" && dk(r.at) === dk(wake)).reduce((a, r) => a + r.value, 0);
+    if (sleep <= 0) continue;
+    out.push({ x: rows.filter(r => r.kind === "散歩" && dk(r.at) === dk(d)).reduce((a, r) => a + r.value, 0), y: sleep });
+  }
+  return out;
+}
+function corr(p) { const n = p.length, mx = p.reduce((a, b) => a + b.x, 0) / n, my = p.reduce((a, b) => a + b.y, 0) / n; let sxy = 0, sxx = 0, syy = 0; p.forEach(({ x, y }) => { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }); return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null; }
+function renderAnalysis() {
+  $("lag").innerHTML = '<button data-l="1" aria-pressed="' + lag + '">散歩の夜の睡眠と比べる</button><button data-l="0" aria-pressed="' + !lag + '">同じ日の記録と比べる</button>';
+  const p = pairs(), r = p.length >= 5 ? corr(p) : null, walked = p.filter(v => v.x >= 20), rest = p.filter(v => v.x < 20), avg = a => a.length ? a.reduce((s, v) => s + v.y, 0) / a.length : null;
+  const aw = avg(walked), ar = avg(rest);
+  let f;
+  if (p.length < 5) f = "あと" + (5 - p.length) + "日分、睡眠の記録がたまると関係が見えてきます";
+  else if (r == null) f = "散歩の時間に変化がないので、まだ比べられません";
+  else { const s = Math.abs(r), w = s < 0.2 ? "ほとんど関係なし" : s < 0.4 ? "弱い関係" : s < 0.7 ? "中くらいの関係" : "強い関係"; f = s < 0.2 ? "散歩と睡眠時間には、今のところ" + w : (r > 0 ? "散歩した日ほど、よく眠れています(" : "散歩した日ほど、睡眠が短めです(") + w + ")"; }
+  $("finding").textContent = f;
+  $("stats").innerHTML = [["相関係数", r == null ? "–" : r.toFixed(2)], ["比べた日数", p.length + "日"], ["20分以上歩いた日の睡眠", aw == null ? "–" : fmtV("分", aw)], ["あまり歩かなかった日の睡眠", ar == null ? "–" : fmtV("分", ar)]]
+    .map(([t, v]) => '<div><span class="muted">' + t + '</span><b>' + v + '</b></div>').join("");
+  drawScatter(p);
+}
+function drawScatter(p) {
+  const svg = $("scatter"), W = svg.clientWidth || 600, H = svg.clientHeight || 340, L = 54, B = 36, T = 12, R = 12;
+  const mx = Math.max(30, ...p.map(v => v.x)), my = Math.max(480, ...p.map(v => v.y)), X = v => L + v / mx * (W - L - R), Y = v => H - B - v / my * (H - B - T);
+  const gx = [0, mx / 2, mx].map(v => '<text x="' + X(v) + '" y="' + (H - 10) + '" text-anchor="middle" fill="currentColor" font-size="12" opacity=".75">' + Math.round(v) + '分</text>').join("");
+  const gy = [0, my / 2, my].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" fill="currentColor" font-size="12" opacity=".75">' + (v / 60).toFixed(0) + '時間</text>').join("");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.innerHTML = gy + gx + (p.length ? p.map(v => '<circle cx="' + X(v.x) + '" cy="' + Y(v.y) + '" r="7" fill="var(--mint)" fill-opacity=".85"/>').join("")
+    : '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" fill="currentColor" opacity=".7" font-size="15">睡眠を記録すると、ここに点が増えていきます</text>');
+}
+const scatterRO = new ResizeObserver(() => renderAnalysis()); scatterRO.observe($("scatter"));
+$("lag").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { lag = b.dataset.l === "1"; renderAnalysis(); } });
+
+// Settings
+$("stepSq").value = steps()[0]; $("stepDb").value = steps()[1]; $("sound").checked = store.get("sound", true);
+$("stepSq").addEventListener("change", e => { store.set("stepSq", Math.max(1, Math.min(500, +e.target.value || 50))); renderToday(); });
+$("stepDb").addEventListener("change", e => { store.set("stepDb", Math.max(1, Math.min(500, +e.target.value || 5))); renderToday(); });
+$("sound").addEventListener("change", e => { store.set("sound", e.target.checked); if (e.target.checked) pon(true); });
+$("reload").addEventListener("click", () => { conn(false, "つないでいます…"); load(); });
+
+function renderAll() { renderToday(); renderHistory(); renderAnalysis(); }
+function route() {
+  const id = ["today", "history", "analysis", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === id));
+  document.querySelectorAll("nav a").forEach(a => { if (a.getAttribute("href") === "#" + id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (id === "analysis") renderAnalysis();
+}
+addEventListener("hashchange", route);
+// Swipe sideways to move to the next or previous tab (not on controls or the tab bar).
+const TABS = ["today", "history", "analysis", "settings"];
+let sx = 0, sy = 0, st = 0, skip = false;
+addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); skip = e.touches.length > 1 || !!e.target.closest("nav,input,.scroll,#toast"); }, { passive: true });
+addEventListener("touchend", e => {
+  if (skip) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - st > 800) return;
+  const cur = Math.max(0, TABS.indexOf(location.hash.slice(1))), next = cur + (dx < 0 ? 1 : -1);
+  if (next >= 0 && next < TABS.length) location.hash = TABS[next];
+}, { passive: true });
+$("date").textContent = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
+route(); renderAll();
+
+(async () => {
+  try { mcp = await window.claude?.use?.("mcp"); } catch { mcp = null; }
+  if (!mcp) { conn(false, "つながっていません"); banner("このページからSupabaseにつながりません。Claudeにログインした状態で、このアプリを開いてください。"); return; }
+  load();
+  try { const d = await window.claude.use("desktop"); if (d?.install && await d.install.state() === "available") { $("installRow").hidden = false; $("install").addEventListener("click", () => d.install.request()); } } catch {}
+})();
+}
+</script>
+</body>
+</html>
