@@ -54,7 +54,7 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 .card.run{box-shadow:inset 0 0 0 3px var(--sun)}
 .card .nm{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
 .card .nm svg{width:26px;height:26px;stroke:var(--mint);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.card .val{font-size:46px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:transform .18s}
+.card .val{font-size:clamp(30px,9vw,46px);white-space:nowrap;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:transform .18s}
 .card .val.pop{transform:scale(1.18);color:var(--mint)}
 .card .sub{font-size:14px;color:var(--soft);min-height:22px}
 .card .go{margin-top:auto;min-height:64px;border-radius:99px;background:var(--mint);color:var(--on);font-size:22px;font-weight:800;transition:transform .1s}
@@ -72,7 +72,7 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 #toast.show{transform:translate(-50%,0)}
 #toast button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--on);color:#fff;font-weight:700}
 </style>
-<section id="today" class="view" aria-label="今日">
+<section id="v-today" class="view" aria-label="今日">
   <div class="cards" id="cards"></div>
   <div id="feed"><h2>今日の記録</h2><ol id="feedList"></ol></div>
 </section>
@@ -99,7 +99,7 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 .cal span.blank{background:none}
 .cal span.today{outline:3px solid var(--sun)}
 </style>
-<section id="history" class="view" aria-label="振り返り">
+<section id="v-history" class="view" aria-label="振り返り">
   <div class="seg" id="range"></div>
   <div class="hgrid" id="hist"></div>
   <div class="panel"><h3 id="calTitle">今月の運動した日</h3><div class="cal" id="cal"></div></div>
@@ -108,11 +108,11 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 <style>
 #scatter{width:100%;height:340px;display:block}
 .stat{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
-.stat div{background:var(--card);border-radius:20px;padding:14px 18px;flex:1 1 160px}
-.stat b{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat div{background:var(--card);border-radius:20px;padding:14px 18px;flex:1 1 150px}
+.stat b{display:block;font-size:clamp(24px,7vw,34px);white-space:nowrap;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 #finding{font-size:24px;font-weight:800;line-height:1.3;margin-bottom:14px}
 </style>
-<section id="analysis" class="view" aria-label="分析">
+<section id="v-analysis" class="view" aria-label="分析">
   <p id="finding">散歩と睡眠の関係</p>
   <div class="seg" id="lag"></div>
   <div class="stat" id="stats"></div>
@@ -126,7 +126,7 @@ nav a[aria-current=page]{background:var(--mint);color:var(--on);border-color:var
 .row .btn{min-height:44px;padding:0 18px;border-radius:99px;background:var(--mint);color:var(--on);font-weight:800}
 .row input[type=checkbox]{width:28px;height:28px;accent-color:var(--mint)}
 </style>
-<section id="settings" class="view" aria-label="設定">
+<section id="v-settings" class="view" aria-label="設定">
   <div class="panel">
     <div class="row"><label for="stepSq">スクワット 1回のタップで</label><input id="stepSq" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
     <div class="row"><label for="stepDb">ダンベル 1回のタップで</label><input id="stepDb" type="number" min="1" max="500" inputmode="numeric"><span>回</span></div>
@@ -202,7 +202,7 @@ function renderToday() {
   const tr = todayRows(), st = steps();
   $("cards").innerHTML = KINDS.map((K, i) => {
     const run = K.timer && timers[K.timer];
-    const label = K.timer ? (run ? (K.timer === "walk" ? "終了" : "起きた") : (K.timer === "walk" ? "散歩を始める" : "寝る")) : "+" + st[i] + "回";
+    const label = K.timer ? (run ? (K.timer === "walk" ? "終了" : "起きた") : (K.timer === "walk" ? "開始" : "寝る")) : "+" + st[i] + "回";
     const sub = run ? (K.timer === "walk" ? "散歩中 " : "睡眠中 ") + '<span data-run="' + K.timer + '"></span>' : "";
     return '<div class="card' + (run ? " run" : "") + '" id="c' + i + '"><div class="nm"><svg viewBox="0 0 20 20" aria-hidden="true">' + K.icon + '</svg>' + K.k + '</div>' +
       '<div class="val" id="v' + i + '">' + fmtV(K.unit, total(tr, K.k)) + '</div><div class="sub">' + sub + '</div>' +
@@ -296,7 +296,7 @@ function renderAnalysis() {
   else if (r == null) f = "散歩の時間に変化がないので、まだ比べられません";
   else { const s = Math.abs(r), w = s < 0.2 ? "ほとんど関係なし" : s < 0.4 ? "弱い関係" : s < 0.7 ? "中くらいの関係" : "強い関係"; f = s < 0.2 ? "散歩と睡眠時間には、今のところ" + w : (r > 0 ? "散歩した日ほど、よく眠れています(" : "散歩した日ほど、睡眠が短めです(") + w + ")"; }
   $("finding").textContent = f;
-  $("stats").innerHTML = [["相関係数", r == null ? "–" : r.toFixed(2)], ["比べた日数", p.length + "日"], ["20分以上歩いた日の睡眠", aw == null ? "–" : fmtV("分", aw)], ["あまり歩かなかった日の睡眠", ar == null ? "–" : fmtV("分", ar)]]
+  $("stats").innerHTML = [["相関係数", r == null ? "–" : r.toFixed(2)], ["比べた日数", p.length + "日"], ["20分以上歩いた日の睡眠", aw == null ? "–" : (aw / 60).toFixed(1) + "時間"], ["あまり歩かなかった日の睡眠", ar == null ? "–" : (ar / 60).toFixed(1) + "時間"]]
     .map(([t, v]) => '<div><span class="muted">' + t + '</span><b>' + v + '</b></div>').join("");
   drawScatter(p);
 }
@@ -322,9 +322,10 @@ $("reload").addEventListener("click", () => { conn(false, "つないでいます
 function renderAll() { renderToday(); renderHistory(); renderAnalysis(); }
 function route() {
   const id = ["today", "history", "analysis", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
-  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === id));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + id));
   document.querySelectorAll("nav a").forEach(a => { if (a.getAttribute("href") === "#" + id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (id === "analysis") renderAnalysis();
+  scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
 // Swipe sideways to move to the next or previous tab (not on controls or the tab bar).
