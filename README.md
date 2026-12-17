@@ -78,15 +78,17 @@
 
 ## 構成
 
-- `docs/`: 独立アプリ版(GitHub Pagesで公開)。ブラウザから直接Supabaseに読み書きします。メールのリンクでログインし、本人の記録だけを扱います。スマホは「ホーム画面に追加」でアプリとして使えます
+- `web/`: 独立アプリ版(GitHub Pagesで公開)。ブラウザから直接Supabaseに読み書きします。メールのリンクでログインし、本人の記録だけを扱います。スマホは「ホーム画面に追加」でアプリとして使えます
   - `index.html` アプリ本体 / `manifest.webmanifest` `sw.js` `icon-*.png` ホーム画面に入れるためのファイル
 - `app/index.html`: Claudeのアーティファクト版。Claudeにつないだ利用者のSupabaseを通して読み書きします
-- `tools/build_standalone.py`: `app/index.html` から `docs/index.html` を作るスクリプト(`python3 tools/build_standalone.py app/index.html docs/index.html`)
+- `tools/build_standalone.py`: `app/index.html` から `web/index.html` を作るスクリプト(`python3 tools/build_standalone.py app/index.html web/index.html`)
+- `docs/images/`: READMEの画面キャプチャ
+- `.github/workflows/pages.yml`: `main` に `web/` の変更が入ると、GitHub Pagesに公開する
 - データ: Supabase のテーブル `public.events`
 
 ### 独立アプリ版を動かすための設定(最初の1回)
 
-1. GitHub の Settings → Pages で、Branch を `main`、フォルダを `/docs` にして保存する
+1. GitHub の Settings → Pages で、Source を「GitHub Actions」にする
 2. Supabase の Authentication → URL Configuration で、Site URL と Redirect URLs に公開URL(例: `https://tkwebse.github.io/reps/`)を入れる。リポジトリ名を変えたらここも変える
 
 アプリに書いてあるSupabaseのキーは公開用(publishable)のものです。表は行レベルセキュリティで守られていて、ログインした本人の行しか読み書きできません。
