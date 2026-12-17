@@ -87,7 +87,7 @@
 ### 独立アプリ版を動かすための設定(最初の1回)
 
 1. GitHub の Settings → Pages で、Branch を `main`、フォルダを `/docs` にして保存する
-2. Supabase の Authentication → URL Configuration で、Site URL と Redirect URLs に公開URL(例: `https://tkwebse.github.io/kintore-logger/`)を入れる。リポジトリ名を変えたらここも変える
+2. Supabase の Authentication → URL Configuration で、Site URL と Redirect URLs に公開URL(例: `https://tkwebse.github.io/reps/`)を入れる。リポジトリ名を変えたらここも変える
 
 アプリに書いてあるSupabaseのキーは公開用(publishable)のものです。表は行レベルセキュリティで守られていて、ログインした本人の行しか読み書きできません。
 
