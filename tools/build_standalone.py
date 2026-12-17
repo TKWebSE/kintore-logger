@@ -16,16 +16,21 @@ s = s.replace('<meta name="claude:search"', '<meta name="description"', 1)
 
 # login panel under the banner
 R('<div id="banner" role="status"></div>', '''<div id="banner" role="status"></div>
+<style>.field{min-height:48px;font:inherit;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}</style>
 <form id="login" class="panel" hidden>
   <h3 style="margin-top:0">ログイン</h3>
-  <p class="muted" style="margin-top:0">メールアドレスにログイン用のリンクを送ります。届いたメールのリンクを、この端末で開いてください。</p>
-  <div class="row" style="border:0"><input id="email" type="email" autocomplete="email" required placeholder="you@example.com" style="flex:1 1 220px;min-height:48px;font:inherit;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn" id="sendLink" type="submit">リンクを送る</button></div>
+  <p class="muted" style="margin-top:0">パスワードを設定していればパスワードで、まだならメールに届くリンクでログインします。リンクはこのブラウザで開いてください。</p>
+  <div class="row" style="border:0;flex-direction:column;align-items:stretch">
+    <input id="email" type="email" autocomplete="email" required placeholder="メールアドレス" class="field">
+    <input id="pass" type="password" autocomplete="current-password" placeholder="パスワード(未設定なら空のまま)" class="field">
+    <button class="btn" id="sendLink" type="submit" style="align-self:flex-start">ログイン</button>
+  </div>
   <p id="loginMsg" class="muted" role="status"></p>
 </form>''')
 
 # settings: logout instead of desktop install, and new footnote
 R('<div class="row" id="installRow" hidden><label>パソコンのアプリとして入れる</label><button class="btn" id="install">アプリにする</button></div>',
-  '<div class="row"><label id="who">ログイン中</label><button class="btn" id="logout">ログアウト</button></div>')
+  '<div class="row"><label for="newPass">パスワードを設定(次からメールなしでログイン)</label><input id="newPass" type="password" autocomplete="new-password" minlength="8" placeholder="8文字以上" class="field" style="flex:1 1 160px"><button class="btn" id="setPass">設定</button></div><div class="row"><label id="who">ログイン中</label><button class="btn" id="logout">ログアウト</button></div>')
 R('記録はSupabaseのプロジェクト activity-log の表 events に保存されます。ウィジェットから送った記録も同じ表に入ります。散歩と睡眠のタイマーは、この端末のこのアプリだけで動きます。',
   '記録はSupabaseのプロジェクト activity-log の表 events に保存され、ログインした本人だけが読み書きできます。Claudeから書いた記録も同じ表に入ります。散歩と睡眠のタイマーは、この端末だけで動きます。スマホではブラウザのメニューの「ホーム画面に追加」でアプリとして入れられます。')
 
@@ -57,13 +62,27 @@ s = s[:i] + '''async function connect() {
   await load();
 }
 sb.auth.onAuthStateChange((ev, s2) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") { if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname + "#today"); connect(); } });
+const jaErr = e => {
+  const c = String(e?.code || ""), m = String(e?.message || e || "");
+  if (/over_email_send_rate_limit|rate limit/i.test(c + m)) return /after \\d+ seconds/.test(m) ? "続けて押したので少し待ってください(1分ほど)。メールは前に送ったものが届きます。" : "メールを送れる回数の上限です。1時間ほどあけてから試してください。";
+  if (/invalid_credentials|Invalid login/i.test(c + m)) return "メールアドレスかパスワードが違います。";
+  if (/weak_password|at least/i.test(c + m)) return "パスワードは8文字以上にしてください。";
+  if (/signup_disabled|not allowed/i.test(c + m)) return "このアドレスは登録されていません。";
+  return "うまくいきませんでした(" + m + ")";
+};
 $("login").addEventListener("submit", async e => {
   e.preventDefault();
-  const email = $("email").value.trim(); if (!email) return;
-  $("sendLink").disabled = true; $("loginMsg").textContent = "送っています…";
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-  $("sendLink").disabled = false;
-  $("loginMsg").textContent = error ? "送れませんでした: " + error.message : "メールを送りました。届いたリンクを開いてください。";
+  const email = $("email").value.trim(), pw = $("pass").value; if (!email) return;
+  $("sendLink").disabled = true; $("loginMsg").textContent = pw ? "ログインしています…" : "送っています…";
+  const { error } = pw ? await sb.auth.signInWithPassword({ email, password: pw })
+    : await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+  setTimeout(() => { $("sendLink").disabled = false; }, pw ? 0 : 60000);
+  $("loginMsg").textContent = error ? jaErr(error) : pw ? "" : "メールを送りました。届いたリンクを、このブラウザで開いてください(1分間は送り直せません)。";
+});
+$("setPass").addEventListener("click", async () => {
+  const pw = $("newPass").value; if (pw.length < 8) { showToast("パスワードは8文字以上にしてください", null); return; }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  $("newPass").value = ""; showToast(error ? jaErr(error) : "パスワードを設定しました", null);
 });
 $("logout").addEventListener("click", async () => { await sb.auth.signOut(); rows = []; connect(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
