@@ -54,7 +54,8 @@
 **設定**
 
 - 1タップの回数(スクワット・ダンベル)、音のオン・オフ、再読み込み
-- PCではデスクトップアプリとしてインストールできる
+- スマホ・PCとも、ブラウザから「ホーム画面に追加」「インストール」でアプリとして入れられる(独立アプリ版)
+- メールのリンクでログインし、ログアウトもできる(独立アプリ版)
 
 **操作**
 
@@ -64,8 +65,9 @@
 ### 非機能要件
 
 - 記録はSupabaseのテーブル `public.events` に1件1行で保存する。どこから記録しても同じ表に入る(将来ウィジェットや他のエージェントから書いても揃う)
-- アプリはClaudeのアーティファクトとして動き、利用者自身のSupabase接続を通して読み書きする。コードに鍵やパスワードを書かない
-- テーブルは行レベルセキュリティを有効にし、外部からの直接アクセスを許可しない
+- 独立アプリ版はGitHub Pagesで動き、Supabaseに直接つなぐ。コードに置くのは公開用キーだけで、秘密の鍵やパスワードは書かない
+- Claudeのアーティファクト版は、利用者自身のSupabase接続を通して読み書きする
+- テーブルは行レベルセキュリティを有効にし、ログインした本人の行だけを読み書きできるようにする
 - 散歩・睡眠のタイマーの途中経過は端末ごとに保存する(別の端末では引き継がない)
 - 無料プランの範囲で動かす
 
@@ -76,8 +78,18 @@
 
 ## 構成
 
-- `app/index.html`: アプリ本体(1ファイルのWebページ)。Claudeのアーティファクトとして動き、利用者のSupabase接続を通して記録を読み書きします
+- `docs/`: 独立アプリ版(GitHub Pagesで公開)。ブラウザから直接Supabaseに読み書きします。メールのリンクでログインし、本人の記録だけを扱います。スマホは「ホーム画面に追加」でアプリとして使えます
+  - `index.html` アプリ本体 / `manifest.webmanifest` `sw.js` `icon-*.png` ホーム画面に入れるためのファイル
+- `app/index.html`: Claudeのアーティファクト版。Claudeにつないだ利用者のSupabaseを通して読み書きします
+- `tools/build_standalone.py`: `app/index.html` から `docs/index.html` を作るスクリプト(`python3 tools/build_standalone.py app/index.html docs/index.html`)
 - データ: Supabase のテーブル `public.events`
+
+### 独立アプリ版を動かすための設定(最初の1回)
+
+1. GitHub の Settings → Pages で、Branch を `main`、フォルダを `/docs` にして保存する
+2. Supabase の Authentication → URL Configuration で、Site URL と Redirect URLs に公開URL(例: `https://tkwebse.github.io/kintore-logger/`)を入れる。リポジトリ名を変えたらここも変える
+
+アプリに書いてあるSupabaseのキーは公開用(publishable)のものです。表は行レベルセキュリティで守られていて、ログインした本人の行しか読み書きできません。
 
 ## テーブル
 
@@ -90,8 +102,14 @@ create table public.events (
   unit text,                                -- 回 / 分
   source text,                              -- アプリ / ウィジェット
   note text,                                -- 開始時刻、取り消し など
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete cascade default auth.uid()  -- 記録した本人
 );
 create index events_kind_at_idx on public.events (kind, at);
 alter table public.events enable row level security;
+-- ログインした本人の行だけ読み・書き・削除できる
+create policy "own rows select" on public.events for select to authenticated using (user_id = (select auth.uid()));
+create policy "own rows insert" on public.events for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "own rows delete" on public.events for delete to authenticated using (user_id = (select auth.uid()));
+-- Claude経由(ログインなし)で書いた行は、最初に登録したユーザーの行にする(トリガー events_fill_owner)
 ```
