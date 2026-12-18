@@ -1,0 +1,53 @@
+// Today: the four buttons, walk and sleep timers, and today's list.
+import { $, esc, pad, dk, fmtV, store } from "../util.js";
+import { KINDS, steps } from "../config.js";
+import { S, hooks } from "../state.js";
+import { insertEvent, deleteEvent } from "../db.js";
+import { pon, bump, showToast, lastId, clearLastId } from "../ui.js";
+const todayRows = () => { const k = dk(Date.now()); return S.rows.filter(r => dk(r.at) === k); };
+const total = (list, kind) => list.filter(r => r.kind === kind).reduce((a, r) => a + r.value, 0);
+
+export function renderToday() {
+  const tr = todayRows(), st = steps();
+  $("cards").innerHTML = KINDS.map((K, i) => {
+    const run = K.timer && S.timers[K.timer];
+    const label = K.timer ? (run ? (K.timer === "walk" ? "終了" : "起きた") : (K.timer === "walk" ? "開始" : "寝る")) : "+" + st[i] + "回";
+    const sub = run ? (K.timer === "walk" ? "散歩中 " : "睡眠中 ") + '<span data-run="' + K.timer + '"></span>' : "";
+    return '<div class="card' + (run ? " run" : "") + '" id="c' + i + '"><div class="nm"><svg viewBox="0 0 20 20" aria-hidden="true">' + K.icon + '</svg>' + K.k + '</div>' +
+      '<div class="val" id="v' + i + '">' + fmtV(K.unit, total(tr, K.k)) + '</div><div class="sub">' + sub + '</div>' +
+      '<button class="go" data-i="' + i + '"' + (S.ready ? "" : " disabled") + '>' + label + '</button></div>';
+  }).join("");
+  const list = tr.slice().reverse();
+  $("feedList").innerHTML = list.length ? list.map(r => '<li><span>' + pad(r.at.getHours()) + ":" + pad(r.at.getMinutes()) + '</span><span>' + esc(r.kind) + (r.note === "取り消し" ? "(取り消し)" : "") + '</span><b>' + esc(fmtV((KINDS.find(K => K.k === r.kind) || { unit: "回" }).unit, r.value)) + '</b></li>').join("")
+    : '<li class="muted">まだ記録がありません。上のボタンを押すと、ここに並びます。</li>';
+  tick();
+}
+function tick() {
+  document.querySelectorAll("[data-run]").forEach(el => { const s = Math.max(0, Math.floor((Date.now() - S.timers[el.dataset.run]) / 1000)); el.textContent = Math.floor(s / 3600) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60); });
+}
+setInterval(tick, 1000);
+
+export async function record(i, value, note, at, ev) {
+  const K = KINDS[i], temp = { id: "t" + Date.now(), at: new Date(at), kind: K.k, value, note };
+  S.rows.push(temp); pon(true); renderToday(); bump(i, ev);
+  try { temp.id = await insertEvent(K.k, value, K.unit, note, at); showToast(K.k + " " + (value > 0 ? "+" : "") + fmtV(K.unit, value) + " を記録しました", temp.id); }
+  catch (e) { S.rows = S.rows.filter(r => r !== temp); renderToday(); showToast("記録できませんでした。もう一度押してください", null); }
+  hooks.renderHistory(); hooks.renderAnalysis();
+}
+$("undoBtn").addEventListener("click", async () => {
+  const id = lastId; if (!id) return; clearLastId(); $("toast").classList.remove("show");
+  try { await deleteEvent(id); S.rows = S.rows.filter(r => r.id !== id); pon(false); hooks.renderAll(); }
+  catch { showToast("取り消せませんでした", null); }
+});
+
+$("cards").addEventListener("click", ev => {
+  const b = ev.target.closest(".go"); if (!b || b.disabled) return;
+  const i = +b.dataset.i, K = KINDS[i];
+  if (!K.timer) return record(i, steps()[i], "", Date.now(), ev);
+  if (!S.timers[K.timer]) { S.timers[K.timer] = Date.now(); store.set("timers", S.timers); pon(false); renderToday(); return; }
+  const start = S.timers[K.timer], m = Math.min(K.timer === "walk" ? 300 : 960, Math.round((Date.now() - start) / 60000));
+  delete S.timers[K.timer]; store.set("timers", S.timers);
+  if (m < 1) { renderToday(); showToast("1分未満だったので記録しませんでした", null); return; }
+  const s = new Date(start);
+  record(i, m, "開始 " + dk(s) + " " + pad(s.getHours()) + ":" + pad(s.getMinutes()), Date.now(), ev);
+});
