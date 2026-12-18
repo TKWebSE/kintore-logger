@@ -66,7 +66,6 @@
 
 - 記録はSupabaseのテーブル `public.events` に1件1行で保存する。どこから記録しても同じ表に入る(将来ウィジェットや他のエージェントから書いても揃う)
 - 独立アプリ版はGitHub Pagesで動き、Supabaseに直接つなぐ。コードに置くのは公開用キーだけで、秘密の鍵やパスワードは書かない
-- Claudeのアーティファクト版は、利用者自身のSupabase接続を通して読み書きする
 - テーブルは行レベルセキュリティを有効にし、ログインした本人の行だけを読み書きできるようにする
 - 散歩・睡眠のタイマーの途中経過は端末ごとに保存する(別の端末では引き継がない)
 - 無料プランの範囲で動かす
@@ -78,13 +77,32 @@
 
 ## 構成
 
-- `web/`: 独立アプリ版(GitHub Pagesで公開)。ブラウザから直接Supabaseに読み書きします。メールのリンクでログインし、本人の記録だけを扱います。スマホは「ホーム画面に追加」でアプリとして使えます
-  - `index.html` アプリ本体 / `manifest.webmanifest` `sw.js` `icon-*.png` ホーム画面に入れるためのファイル
-- `app/index.html`: Claudeのアーティファクト版。Claudeにつないだ利用者のSupabaseを通して読み書きします
-- `tools/build_standalone.py`: `app/index.html` から `web/index.html` を作るスクリプト(`python3 tools/build_standalone.py app/index.html web/index.html`)
+ビルドなしで動く、素のHTML・CSS・JavaScript(ESモジュール)のSPAです。`web/` をそのままGitHub Pagesで公開します。
+
+```
+web/
+├─ index.html          画面の骨組み(4つの画面とログイン欄)
+├─ style.css           見た目
+├─ manifest.webmanifest, sw.js, icon-*   ホーム画面に入れるためのファイル
+└─ js/
+   ├─ main.js          起動、タブ切り替え(#hash とスワイプ)、ログイン状態と読み込み
+   ├─ db.js            Supabase(ログイン、記録の読み込み・追加・削除、エラーの日本語化)
+   ├─ state.js         画面どうしで共有する状態(記録、つながっているか、タイマー)
+   ├─ config.js        記録する種目と、1タップで増える回数
+   ├─ ui.js            接続表示、お知らせ、トースト、タップ音
+   ├─ util.js          日付・数値の整形、端末への保存
+   └─ views/
+      ├─ today.js      今日(ボタン、散歩・睡眠タイマー、今日の記録)
+      ├─ history.js    振り返り(週・月・年のグラフ、カレンダー)
+      ├─ analysis.js   分析(散歩と睡眠の相関)
+      ├─ settings.js   設定(回数、音、パスワード、ログアウト)
+      └─ login.js      ログイン
+```
+
 - `docs/images/`: READMEの画面キャプチャ
 - `.github/workflows/pages.yml`: `main` に `web/` の変更が入ると、GitHub Pagesに公開する
 - データ: Supabase のテーブル `public.events`
+- ローカルで試すとき: `cd web && python3 -m http.server` で開く(ESモジュールなので、ファイルを直接開くと動きません)
 
 ### 独立アプリ版を動かすための設定(最初の1回)
 
