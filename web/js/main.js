@@ -1,5 +1,5 @@
 // Starts REPS: tabs (by #hash and by swiping), sign-in state, and loading records.
-import { $ } from "./util.js";
+import { $, logicalNow } from "./util.js";
 import { S, hooks } from "./state.js";
 import { sb, loadRows } from "./db.js";
 import { banner, conn } from "./ui.js";
@@ -30,7 +30,7 @@ addEventListener("touchend", e => {
   const cur = Math.max(0, TABS.indexOf(location.hash.slice(1))), next = cur + (dx < 0 ? 1 : -1);
   if (next >= 0 && next < TABS.length) location.hash = TABS[next];
 }, { passive: true });
-$("date").textContent = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
+$("date").textContent = logicalNow().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
 route(); renderAll();
 
 async function connect() {
