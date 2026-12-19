@@ -1,14 +1,14 @@
-import { $, dk, addDays } from "../util.js";
+import { $, dk, dayOf, addDays, logicalNow } from "../util.js";
 import { S } from "../state.js";
 let lag = true;
 // Analysis: walk minutes of a day against the sleep recorded the next morning (or the same day).
 function pairs() {
   const out = [];
   for (let j = 1; j <= 90; j++) {
-    const d = addDays(new Date(), -j), wake = lag ? addDays(d, 1) : d;
-    const sleep = S.rows.filter(r => r.kind === "睡眠" && dk(r.at) === dk(wake)).reduce((a, r) => a + r.value, 0);
+    const d = addDays(logicalNow(), -j), wake = lag ? addDays(d, 1) : d;
+    const sleep = S.rows.filter(r => r.kind === "睡眠" && dayOf(r.at) === dk(wake)).reduce((a, r) => a + r.value, 0);
     if (sleep <= 0) continue;
-    out.push({ x: S.rows.filter(r => r.kind === "散歩" && dk(r.at) === dk(d)).reduce((a, r) => a + r.value, 0), y: sleep });
+    out.push({ x: S.rows.filter(r => r.kind === "散歩" && dayOf(r.at) === dk(d)).reduce((a, r) => a + r.value, 0), y: sleep });
   }
   return out;
 }

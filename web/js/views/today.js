@@ -1,10 +1,10 @@
 // Today: the four buttons, walk and sleep timers, and today's list.
-import { $, esc, pad, dk, fmtV, store } from "../util.js";
+import { $, esc, pad, dk, fmtV, store, dayOf } from "../util.js";
 import { KINDS, steps } from "../config.js";
 import { S, hooks } from "../state.js";
 import { insertEvent, deleteEvent } from "../db.js";
 import { pon, bump, showToast, lastId, clearLastId } from "../ui.js";
-const todayRows = () => { const k = dk(Date.now()); return S.rows.filter(r => dk(r.at) === k); };
+const todayRows = () => { const k = dayOf(Date.now()); return S.rows.filter(r => dayOf(r.at) === k); };
 const total = (list, kind) => list.filter(r => r.kind === kind).reduce((a, r) => a + r.value, 0);
 
 export function renderToday() {
